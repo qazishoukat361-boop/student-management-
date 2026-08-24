@@ -1,0 +1,212 @@
+import { useEffect, useState } from "react";
+import { validateStudent } from "../validation/studentValidation.js";
+
+const initialForm = {
+    name: "",
+    age: "",
+    rollNumber: "",
+    subject: "",
+    email: "",
+};
+
+const fields = [
+    {
+        name: "name",
+        label: "Student Name",
+        type: "text",
+        placeholder: "Enter student name",
+    },
+    {
+        name: "age",
+        label: "Age",
+        type: "number",
+        placeholder: "Enter age",
+        min: 5,
+        max: 100,
+    },
+    {
+        name: "rollNumber",
+        label: "Roll Number",
+        type: "number",
+        placeholder: "Enter roll number",
+        min: 1,
+    },
+    {
+        name: "subject",
+        label: "Subject",
+        type: "text",
+        placeholder: "Enter subject",
+    },
+    {
+        name: "email",
+        label: "Email",
+        type: "email",
+        placeholder: "example@gmail.com",
+    },
+];
+
+function StudentForm({
+    onSubmit,
+    editingStudent,
+    onCancelEdit,
+    loading,
+}) {
+    const [formData, setFormData] = useState(initialForm);
+    const [errors, setErrors] = useState({});
+
+    // Load editing student
+    useEffect(() => {
+        if (editingStudent) {
+            setFormData({
+                name: editingStudent.name || "",
+                age: editingStudent.age || "",
+                rollNumber: editingStudent.rollNumber || "",
+                subject: editingStudent.subject || "",
+                email: editingStudent.email || "",
+            });
+        } else {
+            setFormData(initialForm);
+        }
+
+        setErrors({});
+    }, [editingStudent]);
+
+    // Change input
+    const handleChange = ({ target }) => {
+        const { name, value } = target;
+
+        setFormData((prev) => ({
+            ...prev,
+            [name]: value,
+        }));
+
+        if (errors[name]) {
+            setErrors((prev) => ({
+                ...prev,
+                [name]: "",
+            }));
+        }
+    };
+
+    // Validate field
+    const handleBlur = ({ target }) => {
+        const validationErrors = validateStudent(formData);
+
+        setErrors((prev) => ({
+            ...prev,
+            [target.name]: validationErrors[target.name] || "",
+        }));
+    };
+
+    // Submit form
+    const handleSubmit = async (event) => {
+        event.preventDefault();
+
+        const validationErrors = validateStudent(formData);
+
+        if (Object.keys(validationErrors).length) {
+            setErrors(validationErrors);
+            return;
+        }
+
+        const student = {
+            ...formData,
+            name: formData.name.trim(),
+            subject: formData.subject.trim(),
+            email: formData.email.trim().toLowerCase(),
+            age: Number(formData.age),
+            rollNumber: Number(formData.rollNumber),
+        };
+
+        try {
+            await onSubmit(student);
+
+            if (!editingStudent) {
+                setFormData(initialForm);
+            }
+
+            setErrors({});
+        } catch (error) {
+            setErrors({ form: error.message });
+        }
+    };
+
+    return (
+        <form
+            onSubmit={handleSubmit}
+            className="mx-auto max-w-3xl rounded-lg bg-white p-6 shadow-md"
+        >
+            <h2 className="mb-6 text-2xl font-bold text-gray-800">
+                {editingStudent ? "Update Student" : "Add Student"}
+            </h2>
+
+            {/* Form Error */}
+            {errors.form && (
+                <div className="mb-4 rounded-md bg-red-100 p-3 text-red-700">
+                    {errors.form}
+                </div>
+            )}
+
+            {/* Fields */}
+            <div className="grid gap-4 sm:grid-cols-2">
+                {fields.map((field) => (
+                    <div key={field.name}>
+                        <label
+                            htmlFor={field.name}
+                            className="mb-1 block font-medium text-gray-700"
+                        >
+                            {field.label}
+                        </label>
+
+                        <input
+                            id={field.name}
+                            {...field}
+                            value={formData[field.name]}
+                            onChange={handleChange}
+                            onBlur={handleBlur}
+                            disabled={loading}
+                            className={`w-full rounded-md border px-3 py-2 outline-none ${errors[field.name]
+                                    ? "border-red-500"
+                                    : "border-gray-300 focus:border-blue-500"
+                                }`}
+                        />
+
+                        {errors[field.name] && (
+                            <p className="mt-1 text-sm text-red-500">
+                                {errors[field.name]}
+                            </p>
+                        )}
+                    </div>
+                ))}
+            </div>
+
+            {/* Buttons */}
+            <div className="mt-6 flex gap-3">
+                <button
+                    type="submit"
+                    disabled={loading}
+                    className="rounded-md bg-blue-600 px-5 py-2 font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                    {loading
+                        ? "Saving..."
+                        : editingStudent
+                            ? "Update Student"
+                            : "Add Student"}
+                </button>
+
+                {editingStudent && (
+                    <button
+                        type="button"
+                        onClick={onCancelEdit}
+                        disabled={loading}
+                        className="rounded-md bg-gray-500 px-5 py-2 font-medium text-white hover:bg-gray-600 disabled:opacity-50"
+                    >
+                        Cancel
+                    </button>
+                )}
+            </div>
+        </form>
+    );
+}
+
+export default StudentForm;
